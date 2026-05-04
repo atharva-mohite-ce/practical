@@ -1,0 +1,69 @@
+%%writefile matrix_mult.cu
+#include <iostream>
+#include <cuda_runtime.h>
+using namespace std;
+
+// THE KERNEL (Runs on GPU)
+__global__ void matrixMultiply(int *A, int *B, int *C, int N) {
+    // 2D Thread ID calculation
+    int row = blockIdx.y * blockDim.y + threadIdx.y;
+    int col = blockIdx.x * blockDim.x + threadIdx.x;
+
+    if (row < N && col < N) {
+        int sum = 0;
+        // Dot product of A's row and B's column
+        for (int i = 0; i < N; i++) {
+            // A[row][i] * B[i][col] flattened to 1D math
+            sum += A[row * N + i] * B[i * N + col];
+        }
+        C[row * N + col] = sum;
+    }
+}
+
+int main() {
+    int N = 2; // 2x2 Matrix
+    int size = N * N * sizeof(int);
+
+    // Host Arrays (Flattened 2D matrices)
+    int h_A[] = {1, 2,  // Matrix A
+                 3, 4};
+    int h_B[] = {5, 6,  // Matrix B
+                 7, 8};
+    int h_C[4];
+
+    // Device Arrays
+    int *d_A, *d_B, *d_C;
+    cudaMalloc(&d_A, size);
+    cudaMalloc(&d_B, size);
+    cudaMalloc(&d_C, size);
+
+    cudaMemcpy(d_A, h_A, size, cudaMemcpyHostToDevice);
+    cudaMemcpy(d_B, h_B, size, cudaMemcpyHostToDevice);
+
+    // Execution Configuration for 2D Grid
+    dim3 threadsPerBlock(2, 2); // 2x2 = 4 threads per block
+    dim3 blocksPerGrid(1, 1);   // 1 block
+
+    // Launch Kernel
+    matrixMultiply<<<blocksPerGrid, threadsPerBlock>>>(d_A, d_B, d_C, N);
+
+    cudaMemcpy(h_C, d_C, size, cudaMemcpyDeviceToHost);
+
+    // Output
+    cout << "--- CUDA 2x2 Matrix Multiplication ---\n";
+    cout << "Result Matrix C:\n";
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < N; j++) cout << h_C[i * N + j] << " ";
+        cout << "\n";
+    }
+
+    cudaFree(d_A); cudaFree(d_B); cudaFree(d_C);
+    return 0;
+}
+
+//cell 2
+!nvcc matrix_mult.cu -o matrix_mult
+
+
+//cell 3
+!./matrix_mult

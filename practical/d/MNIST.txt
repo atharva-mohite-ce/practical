@@ -1,0 +1,74 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Conv2D, MaxPooling2D, Flatten, Dense
+
+print("--- Loading Fashion MNIST Dataset (USB/CSV Method) ---")
+# 1. Load Data from the "USB"
+train_df = pd.read_csv('fashion-mnist_train.csv')
+test_df = pd.read_csv('fashion-mnist_test.csv')
+
+# second way of importing the dataset - if not usb
+# # 1. Load Data
+# # Keras will look for the cached offline dataset on the college PC
+# (x_train, y_train), (x_test, y_test) = tf.keras.datasets.fashion_mnist.load_data()
+
+# The first column is the label (0-9), the remaining 784 columns are pixels
+y_train = train_df.iloc[:, 0].values
+x_train = train_df.iloc[:, 1:].values
+y_test = test_df.iloc[:, 0].values
+x_test = test_df.iloc[:, 1:].values
+
+class_names = ["T-shirt/top", "Trouser", "Pullover", "Dress", "Coat",
+               "Sandal", "Shirt", "Sneaker", "Bag", "Ankle boot"]
+
+print("--- Preprocessing Data ---")
+# 2. Normalize and Reshape
+x_train = x_train.astype('float32') / 255.0
+x_test = x_test.astype('float32') / 255.0
+
+# Add the grayscale channel dimension (1) so the CNN can read it
+x_train = x_train.reshape(-1, 28, 28, 1)
+x_test = x_test.reshape(-1, 28, 28, 1)
+
+print("--- Building the Fast CNN ---")
+# 3. Build Exam-Optimized Model
+model = Sequential([
+    Conv2D(32, (3,3), activation='relu', input_shape=(28,28,1)),
+    MaxPooling2D((2,2)),
+    Conv2D(64, (3,3), activation='relu'),
+    MaxPooling2D((2,2)),
+    Flatten(),
+    Dense(64, activation='relu'),
+    Dense(10, activation='softmax')
+])
+
+# 4. Compile & Train
+model.compile(optimizer='adam', loss='sparse_categorical_crossentropy', metrics=['accuracy'])
+history = model.fit(x_train, y_train, epochs=3, batch_size=32, validation_split=0.1, verbose=1)
+
+# 5. Evaluate
+loss, acc = model.evaluate(x_test, y_test, verbose=0)
+print(f"\n--- Final Test Accuracy: {acc * 100:.2f}% ---")
+
+# =======================================================
+# 6. THE MIC-DROP VISUAL PREDICTION
+# =======================================================
+print("\n--- Instant Sample Prediction ---")
+sample_idx = 0 
+sample_img = x_test[sample_idx]
+actual_label = class_names[y_test[sample_idx]]
+
+prediction = model.predict(sample_img.reshape(1, 28, 28, 1))
+predicted_label = class_names[np.argmax(prediction)]
+
+print(f"The CNN predicts this is a: {predicted_label}")
+print(f"The Actual item is:         {actual_label}")
+
+# Display the image as proof for the examiner
+plt.imshow(sample_img.reshape(28, 28), cmap='gray')
+plt.title(f"Predicted: {predicted_label} | Actual: {actual_label}")
+plt.axis('off')
+plt.show()
